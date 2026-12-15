@@ -179,3 +179,9 @@ summary.btn::-webkit-details-marker { display: none; }
   .btn { padding: 6px 9px; }
   .menu-body { right: -60px; }
 }
+
+.hero .credit {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 10px 6px;
+  font-size: 11px; color: #fff; text-decoration: none;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
+}

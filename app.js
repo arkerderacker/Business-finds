@@ -5,6 +5,7 @@
   'use strict';
 
   const Lead = window.LeadLib;
+  const cfg = window.SG_CONFIG || {};
   const STORE_KEY = 'sgleads.v1';
   const SG_CENTER = [1.3521, 103.8198];
   const MAX_LIST = 150;
@@ -256,7 +257,7 @@
 
     return `
       <div class="hero">
-        <div class="ph"><div>${esc(b.icon)}<small>No photo on file</small></div></div>
+        <div class="ph"><div>${esc(b.icon)}<small class="phnote">${b.image ? '' : cfg.mapillaryToken ? 'Looking for a street photo…' : 'No photo on file'}</small></div></div>
         ${b.image ? `<img src="${esc(b.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         <button class="close" data-act="close" aria-label="Close">✕</button>
       </div>
@@ -304,6 +305,90 @@
       </div>`;
   }
 
+  /* ------------------------ street photos (Mapillary) ----------------------- */
+
+  const photoCache = new Map();
+
+  function bearing(lat1, lon1, lat2, lon2) {
+    const r = Math.PI / 180;
+    const y = Math.sin((lon2 - lon1) * r) * Math.cos(lat2 * r);
+    const x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos((lon2 - lon1) * r);
+    return ((Math.atan2(y, x) / r) + 360) % 360;
+  }
+  const angleDiff = (a, b) => {
+    const d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+
+  // Finds a recent street-level photo taken near the business AND pointing towards it.
+  async function findStreetPhoto(b) {
+    if (!cfg.mapillaryToken) return null;
+    if (photoCache.has(b.id)) return photoCache.get(b.id);
+    const d = 0.0003; // roughly 33 m each way
+    const url =
+      'https://graph.mapillary.com/images?' +
+      new URLSearchParams({
+        access_token: cfg.mapillaryToken,
+        fields: 'id,thumb_1024_url,captured_at,compass_angle,is_pano,geometry',
+        bbox: [b.lon - d, b.lat - d, b.lon + d, b.lat + d].join(','),
+        limit: '60',
+      });
+    let best = null;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const now = Date.now();
+      const candidates = (json.data || [])
+        .filter((i) => i.thumb_1024_url && !i.is_pano && i.geometry && i.geometry.coordinates && typeof i.compass_angle === 'number')
+        .map((i) => {
+          const lon = i.geometry.coordinates[0];
+          const lat = i.geometry.coordinates[1];
+          const dist = Lead.distanceKm(lat, lon, b.lat, b.lon) * 1000;
+          const facing = angleDiff(i.compass_angle, bearing(lat, lon, b.lat, b.lon));
+          const years = i.captured_at ? (now - i.captured_at) / (365.25 * 24 * 3600 * 1000) : 10;
+          return { id: i.id, url: i.thumb_1024_url, captured: i.captured_at, dist, facing, score: dist + years * 10 };
+        })
+        .filter((i) => i.facing <= 60 && i.dist >= 3); // must point at the shop, and not be right on top of it
+      candidates.sort((x, y) => x.score - y.score);
+      best = candidates[0] || null;
+    } catch (e) {
+      best = null; // no internet / token problem: just show no photo
+    }
+    photoCache.set(b.id, best);
+    return best;
+  }
+
+  async function loadStreetPhoto(b) {
+    const photo = await findStreetPhoto(b);
+    if (state.selectedId !== b.id) return; // user already moved on
+    const hero = el.detail.querySelector('.hero');
+    if (!hero || hero.querySelector('img')) return;
+    const note = hero.querySelector('.phnote');
+    if (!photo) {
+      if (note) note.textContent = cfg.mapillaryToken ? 'No street photo found nearby' : 'No photo on file';
+      return;
+    }
+    const img = document.createElement('img');
+    img.alt = 'Street-level photo near ' + b.name;
+    img.referrerPolicy = 'no-referrer';
+    img.src = photo.url;
+    const credit = document.createElement('a');
+    credit.className = 'credit';
+    credit.target = '_blank';
+    credit.rel = 'noopener noreferrer';
+    credit.href = 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(photo.id);
+    const year = photo.captured ? ' · ' + new Date(photo.captured).getFullYear() : '';
+    credit.textContent = 'Street photo (may not show this exact shop) · Mapillary, CC BY-SA' + year;
+    img.addEventListener('error', () => {
+      img.remove();
+      credit.remove();
+      if (note) note.textContent = 'No street photo found nearby';
+    });
+    hero.insertBefore(img, hero.querySelector('.close'));
+    hero.appendChild(credit);
+  }
+
   function openDetail(id) {
     const b = state.byId.get(id);
     if (!b) return;
@@ -314,6 +399,7 @@
 
     const img = el.detail.querySelector('.hero img');
     if (img) img.addEventListener('error', () => img.remove());
+    if (!b.image) loadStreetPhoto(b);
 
     if (selRing) map.removeLayer(selRing);
     selRing = L.circleMarker([b.lat, b.lon], { radius: 15, weight: 3, color: '#2563eb', fill: false, interactive: false }).addTo(map);
