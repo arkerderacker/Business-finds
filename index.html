@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SG Leads Map</title>
+  <meta name="description" content="Map of Singapore businesses with no website listed — a lead finder for web designers.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">📍</span>
+      <div>
+        <h1>SG Leads Map</h1>
+        <p id="dataInfo">Loading businesses…</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btnNear" class="btn" title="Sort the list by distance from you">Near me</button>
+      <button id="btnCsv" class="btn" title="Download the filtered businesses as a spreadsheet">Export CSV</button>
+      <details class="menu">
+        <summary class="btn">Team sync</summary>
+        <div class="menu-body">
+          <p>Lead statuses and notes are saved in <b>your browser</b>. To share with your teammates, export and send the file; they import it (it merges, newest note wins).</p>
+          <button id="btnExportStatus" class="btn small">Export statuses</button>
+          <label class="btn small file-btn">Import statuses<input id="fileImport" type="file" accept="application/json"></label>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <div id="sampleBanner" class="banner" hidden>
+    You're looking at <b>sample data</b> (made-up businesses). Press “Run workflow” in the GitHub Actions tab to load real ones — see the README.
+  </div>
+
+  <main class="layout">
+    <aside class="sidebar" id="sidebar">
+      <section class="filters">
+        <input id="q" type="search" placeholder="Search name, area, postcode…" autocomplete="off">
+        <div class="row">
+          <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+          <select id="status" aria-label="Lead status">
+            <option value="">Any status</option>
+            <option value="new">New (not marked)</option>
+            <option value="contacted">Contacted</option>
+            <option value="interested">Interested</option>
+            <option value="declined">Not interested</option>
+            <option value="won">Won</option>
+          </select>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="fPhone"> Has phone</label>
+          <label><input type="checkbox" id="fOpen"> Open now</label>
+          <label><input type="checkbox" id="fRecent"> Edited in last 2 yrs</label>
+          <label><input type="checkbox" id="fSocial"> Has Facebook / Instagram</label>
+        </div>
+      </section>
+      <div class="listhead" id="listHead">…</div>
+      <ul class="list" id="list"></ul>
+    </aside>
+
+    <div class="mapwrap">
+      <div id="map" aria-label="Map of businesses"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </main>
+
+  <aside class="detail" id="detail" aria-live="polite" hidden></aside>
+
+  <footer class="foot">
+    Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.
+    “No website” means none is listed in OpenStreetMap — always verify before pitching.
+    Check the <a href="https://www.dnc.gov.sg/" target="_blank" rel="noopener">Do Not Call Registry</a> before calling or texting.
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="leadlib.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
